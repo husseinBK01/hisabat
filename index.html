@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>حسابات المشروع - الإصدار الاحترافي</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root { 
+            --primary: #c9a063; --secondary: #03dac6; 
+            --bg-deep: radial-gradient(circle, #1a1029 0%, #000000 100%); 
+            --card-bg: rgba(255, 255, 255, 0.03); --modal-bg: rgba(20, 20, 25, 0.95);
+            --border: rgba(255, 255, 255, 0.08); --danger: #ef5350; 
+            --success: #66bb6a; --text-main: #e0e0e0;
+            --btn-grad: linear-gradient(135deg, #c9a063 0%, #9e7e4a 100%);
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg-deep); color: var(--text-main); margin: 0; padding: 0; direction: rtl; min-height: 100vh; }
+        #status { position: fixed; top: 12px; right: 12px; font-size: 10px; color: var(--secondary); z-index: 100; background: rgba(0,0,0,0.7); padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border); backdrop-filter: blur(5px); }
+        .header { padding: 40px 0; text-align: center; background: linear-gradient(180deg, rgba(30,20,50,0.5) 0%, rgba(0,0,0,0) 100%); border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+        .container { padding: 20px; max-width: 550px; margin: auto; }
+        button { padding: 14px; border-radius: 15px; border: none; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: all 0.3s ease; font-size: 14px; box-sizing: border-box; }
+        .btn-main { background: var(--btn-grad); color: #1a1029; width: 100%; margin-bottom: 25px; box-shadow: 0 4px 15px rgba(201, 160, 99, 0.2); font-size: 16px; }
+        
+        .names-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 18px; }
+        .name-card { background: var(--card-bg); border: 1px solid var(--border); padding: 20px 10px; border-radius: 22px; text-align: center; cursor: pointer; position: relative; transition: all 0.4s ease; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
+        .name-card:hover { border-color: rgba(201, 160, 99, 0.5); transform: translateY(-5px); background: rgba(255, 255, 255, 0.05); }
+        
+        .card-controls { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; z-index: 5; }
+        .control-btn { color: #555; font-size: 14px; padding: 5px; transition: 0.3s; }
+        .control-btn:hover { transform: scale(1.2); }
+        .delete-btn:hover { color: var(--danger); }
+        .edit-btn:hover { color: var(--secondary); }
+
+        .card-img-w { width: 65px; height: 65px; border-radius: 50%; background: #111; margin: 0 auto 15px auto; display: flex; align-items: center; justify-content: center; border: 2px solid var(--border); overflow: hidden; }
+        .card-img { width: 100%; height: 100%; object-fit: cover; }
+        .card-icon { font-size: 30px; color: #444; }
+        
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 2000; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(7px); }
+        .modal-content { background: var(--modal-bg); padding: 30px; border-radius: 25px; width: 100%; max-width: 400px; border: 1px solid var(--border); box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+        input, select { width: 100%; padding: 14px; background: rgba(0,0,0,0.3); border: 1px solid var(--border); color: #fff; border-radius: 12px; box-sizing: border-box; margin-top: 8px; transition: 0.3s; font-size: 15px; }
+        input:focus { border-color: var(--primary); outline: none; }
+        
+        label { display: block; font-size: 12px; color: var(--primary); margin-top: 15px; font-weight: bold; }
+        
+        #historyTab { background: var(--card-bg); border-radius: 30px; border: 1px solid var(--border); padding: 25px; margin-top: 10px; min-height: 80vh; }
+        .history-item { background: rgba(255,255,255,0.01); margin-bottom: 2px; padding: 18px 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .btn-del-record { color: #444; background: none; font-size: 16px; padding: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="status">جاري الاتصال...</div>
+
+<div id="mainTab">
+    <div class="header">
+        <h1 style="margin:0; color: var(--primary);"><i class="fas fa-wallet"></i> حسابات المشروع</h1>
+    </div>
+    <div class="container">
+        <button class="btn-main" onclick="openAddModal()"><i class="fas fa-user-plus"></i> إضافة اسم جديد</button>
+        <div id="namesGrid" class="names-grid"></div>
+    </div>
+</div>
+
+<div id="addModal" class="modal">
+    <div class="modal-content">
+        <h3 style="text-align:center; color:var(--primary);">إضافة حساب جديد</h3>
+        <label>الاسم الكامل:</label>
+        <input type="text" id="newName" placeholder="محمد علي">
+        <label>رابط الصورة (اختياري):</label>
+        <input type="text" id="newImg" placeholder="https://...">
+        <div style="display:flex; gap:10px; margin-top:25px;">
+            <button onclick="saveAccount()" style="background:var(--btn-grad); flex:2;">حفظ</button>
+            <button onclick="closeModal('addModal')" style="background:none; color:#888; flex:1;">إلغاء</button>
+        </div>
+    </div>
+</div>
+
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <h3 style="text-align:center; color:var(--secondary);">تعديل الصورة</h3>
+        <label>الاسم:</label>
+        <input type="text" id="editName" disabled style="opacity:0.5">
+        <label>رابط الصورة الجديد:</label>
+        <input type="text" id="editImg">
+        <div style="display:flex; gap:10px; margin-top:25px;">
+            <button onclick="updateAccount()" style="background:var(--secondary); color:#000; flex:2;">تحديث</button>
+            <button onclick="closeModal('editModal')" style="background:none; color:#888; flex:1;">إلغاء</button>
+        </div>
+    </div>
+</div>
+
+<div id="accountModal" class="modal">
+    <div class="modal-content">
+        <div style="text-align:center; margin-bottom:15px;">
+            <div class="card-img-w" id="modalImgW"></div>
+            <h3 id="modalName" style="margin:0;">الاسم</h3>
+        </div>
+        
+        <label>المبلغ:</label>
+        <input type="number" id="amount" placeholder="0.00">
+        
+        <label>تاريخ العملية:</label>
+        <input type="date" id="opDate">
+
+        <label>نوع العملية:</label>
+        <select id="type" onchange="toggleTransfer()">
+            <option value="income">استلمت منه (+)</option>
+            <option value="expense">أعطيته (-)</option>
+            <option value="transfer">🔀 تحويل مالي لشخص آخر</option>
+        </select>
+
+        <div id="transferTargetDiv" style="display:none; margin-top:15px;">
+            <label>تحويل إلى:</label>
+            <select id="transferTarget"></select>
+        </div>
+        
+        <label>ملاحظة:</label>
+        <input type="text" id="note" placeholder="قرض، دفعة، الخ...">
+        
+        <button onclick="addTransaction()" style="background:var(--btn-grad); width:100%; margin-top:25px;">تأكيد وحفظ</button>
+        <div style="display:flex; gap:10px; margin-top:10px;">
+            <button onclick="showHistory()" style="background:rgba(3,218,198,0.1); color:var(--secondary); flex:1;">عرض السجل</button>
+            <button onclick="closeModal('accountModal')" style="background:none; color:#888; flex:1;">إلغاء</button>
+        </div>
+    </div>
+</div>
+
+<div id="historyTab" class="container" style="display:none;">
+    <button onclick="showMain()" style="background:var(--card-bg); color:#aaa; margin-bottom:20px;"><i class="fas fa-arrow-right"></i> عودة</button>
+    <div id="personBalance" style="text-align:center; padding:30px; border-radius:22px; border:1px solid var(--primary); background: rgba(201, 160, 99, 0.05);"></div>
+    <div id="recordsList" style="margin-top:20px;"></div>
+</div>
+
+<script>
+    // ⚠️ بيانات الفايربيس مالتك ⚠️
+    const firebaseConfig = { 
+        apiKey: "AIzaSy...", 
+        authDomain: "fiber-manager-fa206.firebaseapp.com", 
+        projectId: "fiber-manager-fa206", 
+        storageBucket: "fiber-manager-fa206.appspot.com", 
+        messagingSenderId: "123456789", 
+        appId: "1:123456789:web:abcdef..." 
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    let currentPerson = "";
+    let allUsers = [];
+
+    db.collection("wallet_users").onSnapshot(snap => {
+        document.getElementById('status').innerHTML = "متصل ✅";
+        const grid = document.getElementById('namesGrid');
+        grid.innerHTML = "";
+        allUsers = [];
+        snap.forEach(doc => {
+            const user = doc.data();
+            allUsers.push({ id: doc.id, ...user });
+            const card = document.createElement('div');
+            card.className = 'name-card';
+            grid.appendChild(card);
+            db.collection("wallet_users").doc(doc.id).collection("transactions").onSnapshot(tSnap => {
+                let total = 0;
+                tSnap.forEach(t => total += (t.data().type === 'income' ? +t.data().amount : -t.data().amount));
+                let imgHtml = user.img ? `<img src="${user.img}" class="card-img">` : `<i class="fas fa-user card-icon"></i>`;
+                card.innerHTML = `
+                    <div class="card-controls">
+                        <div class="control-btn edit-btn" onclick="openEditModal(event, '${doc.id}', '${user.img || ''}')"><i class="fas fa-pen"></i></div>
+                        <div class="control-btn delete-btn" onclick="deleteFullAccount(event, '${doc.id}')"><i class="fas fa-trash-alt"></i></div>
+                    </div>
+                    <div onclick="openAccount('${doc.id}')">
+                        <div class="card-img-w">${imgHtml}</div>
+                        <strong>${user.name}</strong>
+                        <div style="color:${total >= 0 ? 'var(--secondary)' : 'var(--danger)'}; font-size:18px; font-weight:bold; margin-top:8px;">${total.toLocaleString()}</div>
+                    </div>`;
+            });
+        });
+    });
+
+    function openAccount(id) { 
+        currentPerson = id; 
+        const user = allUsers.find(u=>u.id === id);
+        document.getElementById('modalName').innerText = user.name; 
+        document.getElementById('modalImgW').innerHTML = user.img ? `<img src="${user.img}" class="card-img">` : `<i class="fas fa-user card-icon"></i>`;
+        
+        // ضبط تاريخ اليوم تلقائياً
+        document.getElementById('opDate').valueAsDate = new Date();
+        
+        document.getElementById('amount').value = "";
+        document.getElementById('note').value = "";
+        document.getElementById('type').value = "income";
+        toggleTransfer();
+        document.getElementById('accountModal').style.display='flex'; 
+    }
+
+    async function addTransaction() {
+        const amt = document.getElementById('amount').value;
+        const type = document.getElementById('type').value;
+        const note = document.getElementById('note').value;
+        const manualDate = document.getElementById('opDate').value; // التاريخ المختار
+        
+        if (!amt || !manualDate) return alert("الرجاء إدخال المبلغ والتاريخ");
+
+        const ts = firebase.firestore.Timestamp.fromDate(new Date(manualDate)); // تحويله لتوقيت يفهمه الفايربيس للترتيب
+        const dateStr = manualDate; 
+
+        if (type === 'transfer') {
+            const tid = document.getElementById('transferTarget').value;
+            const targetName = allUsers.find(u=>u.id === tid).name;
+            const currentName = allUsers.find(u=>u.id === currentPerson).name;
+            const uid = "trf_" + Date.now();
+            
+            await db.collection("wallet_users").doc(currentPerson).collection("transactions").add({ amount: parseFloat(amt), type: 'expense', note: `🔄 تحويل إلى: ${targetName} ${note ? '| '+note : ''}`, timestamp: ts, date: dateStr, linkedId: uid, linkedPerson: tid });
+            await db.collection("wallet_users").doc(tid).collection("transactions").add({ amount: parseFloat(amt), type: 'income', note: `🔄 تحويل من: ${currentName} ${note ? '| '+note : ''}`, timestamp: ts, date: dateStr, linkedId: uid, linkedPerson: currentPerson });
+        } else {
+            await db.collection("wallet_users").doc(currentPerson).collection("transactions").add({ amount: parseFloat(amt), type, note, timestamp: ts, date: dateStr });
+        }
+        closeModal('accountModal');
+    }
+
+    function showHistory() {
+        closeModal('accountModal');
+        document.getElementById('mainTab').style.display = 'none';
+        document.getElementById('historyTab').style.display = 'block';
+        db.collection("wallet_users").doc(currentPerson).collection("transactions").orderBy("timestamp", "desc").onSnapshot(snap => {
+            const list = document.getElementById('recordsList');
+            let total = 0; list.innerHTML = "";
+            snap.forEach(doc => {
+                const r = doc.data();
+                total += (r.type === 'income' ? +r.amount : -r.amount);
+                list.innerHTML += `
+                <div class="history-item">
+                    <div>
+                        <div style="font-weight:bold; color:${r.type==='income'?'var(--secondary)':'var(--danger)'}">${r.type==='income'?'+':'-'} ${r.amount.toLocaleString()}</div>
+                        <div style="font-size:11px; color:#666;">${r.note || 'بدون ملاحظة'}</div>
+                        <div style="font-size:10px; color:var(--primary);">${r.date}</div>
+                    </div>
+                    <button class="btn-del-record" onclick="deleteRecord('${doc.id}', ${r.linkedId?`'${r.linkedId}'`:'null'}, ${r.linkedPerson?`'${r.linkedPerson}'`:'null'})"><i class="fas fa-trash-alt"></i></button>
+                </div>`;
+            });
+            document.getElementById('personBalance').innerHTML = `<small>صافي الحساب لـ ${currentPerson}</small><h2 style="color:var(--primary); margin:5px 0; font-size:28px;">${total.toLocaleString()}</h2>`;
+        });
+    }
+
+    async function deleteRecord(id, lid, lp) {
+        if(confirm("حذف العملية؟")) {
+            await db.collection("wallet_users").doc(currentPerson).collection("transactions").doc(id).delete();
+            if(lid && lp) {
+                const s = await db.collection("wallet_users").doc(lp).collection("transactions").where("linkedId", "==", lid).get();
+                s.forEach(d => d.ref.delete());
+            }
+        }
+    }
+
+    async function saveAccount() {
+        const name = document.getElementById('newName').value.trim();
+        const img = document.getElementById('newImg').value.trim();
+        if (!name) return;
+        await db.collection("wallet_users").doc(name).set({ name: name, img: img, date: new Date() });
+        closeModal('addModal');
+        document.getElementById('newName').value = ""; document.getElementById('newImg').value = "";
+    }
+
+    function openEditModal(e, id, img) { e.stopPropagation(); currentPerson = id; document.getElementById('editName').value = id; document.getElementById('editImg').value = img; document.getElementById('editModal').style.display='flex'; }
+    async function updateAccount() { await db.collection("wallet_users").doc(currentPerson).update({ img: document.getElementById('editImg').value }); closeModal('editModal'); }
+    async function deleteFullAccount(e, id) { e.stopPropagation(); if(confirm(`حذف ${id} نهائياً؟`)) await db.collection("wallet_users").doc(id).delete(); }
+    function openAddModal() { document.getElementById('addModal').style.display='flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function showMain() { document.getElementById('historyTab').style.display = 'none'; document.getElementById('mainTab').style.display = 'block'; }
+    function toggleTransfer() {
+        const type = document.getElementById('type').value;
+        const div = document.getElementById('transferTargetDiv');
+        const sel = document.getElementById('transferTarget');
+        if (type === 'transfer') {
+            div.style.display = 'block'; sel.innerHTML = "";
+            allUsers.forEach(u => { if(u.id !== currentPerson) sel.innerHTML += `<option value="${u.id}">${u.name}</option>`; });
+        } else div.style.display = 'none';
+    }
+</script>
+</body>
+</html>
